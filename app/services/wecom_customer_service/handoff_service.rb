@@ -3,10 +3,6 @@ class WecomCustomerService::HandoffService
   QUEUED_SERVICE_STATE = 2
   HUMAN_SERVICE_STATE = 3
 
-  def self.servicer_cursors
-    @servicer_cursors ||= Hash.new(0)
-  end
-
   def initialize(message: nil, conversation: nil, queued_only: false)
     @message = message
     @queued_only = queued_only
@@ -100,10 +96,12 @@ class WecomCustomerService::HandoffService
       begin
         response = api_client.transfer_service_state(external_userid: external_userid, service_state: HUMAN_SERVICE_STATE,
                                                      servicer_userid: userid)
+        Redis::Alfred.hset(servicer_assignment_key, userid, Time.current.to_f)
         return { servicer_userid: userid, msg_code: response['msg_code'] }
       rescue WecomCustomerService::ApiError => e
         raise unless e.servicer_offline?
 
+        Rails.logger.info "[WecomCustomerService::HandoffService] Servicer unavailable channel=#{@channel.id} servicer=#{userid}"
         attempted << userid
       end
     end
@@ -113,7 +111,19 @@ class WecomCustomerService::HandoffService
   def next_active_servicer_userid(payload, excluded_userids: [])
     active_counts = WecomCustomerService::PlatformSession.where(channel: @channel, service_state: HUMAN_SERVICE_STATE)
                                                          .group(:servicer_userid).count
-    active_userids = payload.fetch('servicer_list').filter_map do |servicer|
+    active_userids = eligible_servicer_userids(payload, active_counts, excluded_userids)
+    selected = if active_userids.any?
+                 last_assigned_at = Redis::Alfred.hmget(servicer_assignment_key, active_userids)
+                 active_userids.zip(last_assigned_at).min_by do |userid, assigned_at|
+                   [active_counts.fetch(userid, 0), assigned_at.to_f, userid]
+                 end.first
+               end
+    log_servicer_selection(payload, active_counts, excluded_userids, selected)
+    selected
+  end
+
+  def eligible_servicer_userids(payload, active_counts, excluded_userids)
+    payload.fetch('servicer_list').filter_map do |servicer|
       userid = servicer['userid'].presence
       next if userid.blank? || excluded_userids.include?(userid)
       next unless servicer.fetch('status') == ACTIVE_SERVICER_STATUS
@@ -121,12 +131,20 @@ class WecomCustomerService::HandoffService
 
       userid
     end
-    return if active_userids.empty?
+  end
 
-    cursors = self.class.servicer_cursors
-    index = cursors[@channel.id] % active_userids.size
-    cursors[@channel.id] = index + 1
-    active_userids[index]
+  def servicer_assignment_key
+    format(Redis::Alfred::WECOM_SERVICER_LAST_ASSIGNED_AT, channel_id: @channel.id)
+  end
+
+  def log_servicer_selection(payload, active_counts, excluded_userids, selected)
+    details = {
+      channel_id: @channel.id, conversation_id: @conversation.id, selected: selected,
+      max_concurrent_receptions: @channel.max_concurrent_receptions, active_counts: active_counts,
+      excluded_userids: excluded_userids,
+      servicers: payload.fetch('servicer_list').map { |servicer| servicer.slice('userid', 'status', 'stop_type') }
+    }
+    Rails.logger.info "[WecomCustomerService::HandoffService] Servicer selection #{details.to_json}"
   end
 
   def state_result(state, service_state, servicer_userid: nil, msg_code: nil)
