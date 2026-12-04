@@ -1,6 +1,7 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
+import Draggable from 'vuedraggable';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useUISettings } from 'dashboard/composables/useUISettings';
 import SidebarActionsHeader from 'dashboard/components-next/SidebarActionsHeader.vue';
@@ -12,17 +13,25 @@ defineProps({
 
 const { t } = useI18n();
 const { uiSettings, updateUISettings, setActiveSidepanel } = useUISettings();
-const plugins = useMapGetter('dashboardApps/getSidebarApps');
+const sidebarApps = useMapGetter('dashboardApps/getSidebarApps');
 
 const refreshCount = ref(0);
 
-const activeIndex = computed(() => {
-  const index = plugins.value.findIndex(
-    ({ id }) => id === uiSettings.value.active_plugin_id
-  );
-  return Math.max(index, 0);
+// Apps missing from the saved order (newly added) keep their default order at the end
+const plugins = computed(() => {
+  const order = uiSettings.value.plugin_order || [];
+  const rank = ({ id }) => {
+    const index = order.indexOf(id);
+    return index === -1 ? order.length : index;
+  };
+  return [...sidebarApps.value].sort((a, b) => rank(a) - rank(b));
 });
-const activePlugin = computed(() => plugins.value[activeIndex.value]);
+
+const activePlugin = computed(
+  () =>
+    plugins.value.find(({ id }) => id === uiSettings.value.active_plugin_id) ||
+    plugins.value[0]
+);
 
 const headerButtons = computed(() => [
   {
@@ -36,8 +45,12 @@ const refresh = () => {
   refreshCount.value += 1;
 };
 
-const selectPlugin = index => {
-  updateUISettings({ active_plugin_id: plugins.value[index].id });
+const selectPlugin = id => {
+  updateUISettings({ active_plugin_id: id });
+};
+
+const savePluginOrder = orderedPlugins => {
+  updateUISettings({ plugin_order: orderedPlugins.map(({ id }) => id) });
 };
 </script>
 
@@ -49,21 +62,30 @@ const selectPlugin = index => {
       @click="refresh"
       @close="setActiveSidepanel()"
     />
-    <woot-tabs
+    <Draggable
       v-if="plugins.length > 1"
-      :index="activeIndex"
-      class="h-10 flex-shrink-0"
-      @change="selectPlugin"
+      :model-value="plugins"
+      item-key="id"
+      animation="200"
+      ghost-class="opacity-50"
+      class="flex flex-shrink-0 gap-4 px-4 overflow-x-auto border-b border-n-weak"
+      @update:model-value="savePluginOrder"
     >
-      <woot-tabs-item
-        v-for="(plugin, index) in plugins"
-        :key="plugin.id"
-        :index="index"
-        :name="plugin.title"
-        :show-badge="false"
-        is-compact
-      />
-    </woot-tabs>
+      <template #item="{ element }">
+        <button
+          type="button"
+          class="relative flex-shrink-0 py-2.5 select-none cursor-grab active:cursor-grabbing text-button after:absolute after:bottom-px after:inset-x-0 after:h-0.5 after:rounded-full hover:text-n-slate-12"
+          :class="
+            element.id === activePlugin.id
+              ? 'text-n-blue-11 after:bg-n-brand'
+              : 'text-n-slate-11 after:bg-transparent'
+          "
+          @click="selectPlugin(element.id)"
+        >
+          {{ element.title }}
+        </button>
+      </template>
+    </Draggable>
     <!-- The key reloads the plugin when the agent switches conversation -->
     <PluginFrame
       :key="`${currentChat.id}-${activePlugin.id}-${refreshCount}`"

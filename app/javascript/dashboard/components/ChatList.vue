@@ -1,5 +1,13 @@
 <script setup>
-import { ref, unref, provide, computed, watch, onMounted } from 'vue';
+import {
+  ref,
+  unref,
+  provide,
+  computed,
+  watch,
+  onMounted,
+  useTemplateRef,
+} from 'vue';
 import { useStore } from 'vuex';
 import { useRoute, useRouter } from 'vue-router';
 import {
@@ -17,8 +25,10 @@ import DeleteCustomViews from 'dashboard/routes/dashboard/customviews/DeleteCust
 import ConversationBulkActions from './widgets/conversation/conversationBulkActions/Index.vue';
 import TeleportWithDirection from 'dashboard/components-next/TeleportWithDirection.vue';
 import ConversationResolveAttributesModal from 'dashboard/components-next/ConversationWorkflow/ConversationResolveAttributesModal.vue';
+import PanelResizeHandle from 'dashboard/components-next/PanelResizeHandle.vue';
 
 import { useUISettings } from 'dashboard/composables/useUISettings';
+import { usePanelResize } from 'dashboard/composables/usePanelResize';
 import { useAlert } from 'dashboard/composables';
 import { useBulkActions } from 'dashboard/composables/chatlist/useBulkActions';
 import { useFilter } from 'shared/composables/useFilter';
@@ -34,6 +44,7 @@ import { useConversationRequiredAttributes } from 'dashboard/composables/useConv
 import { emitter } from 'shared/helpers/mitt';
 
 import wootConstants from 'dashboard/constants/globals';
+import { CHAT_LIST_WIDTH } from 'dashboard/constants/panelWidths';
 import advancedFilterOptions from './widgets/conversation/advancedFilterItems';
 import filterQueryGenerator from '../helper/filterQueryGenerator.js';
 import languages from 'dashboard/components/widgets/conversation/advancedFilterItems/languages';
@@ -71,6 +82,27 @@ const route = useRoute();
 const store = useStore();
 
 const resolveAttributesModalRef = ref(null);
+
+const chatListRef = useTemplateRef('chatListRef');
+const {
+  panelWidth: chatListWidth,
+  isResizing: isChatListResizing,
+  onResizeStart: onChatListResizeStart,
+  resetWidth: resetChatListWidth,
+} = usePanelResize({
+  panelRef: chatListRef,
+  settingKey: 'conversation_list_width',
+  handleEdge: 'end',
+  minWidth: CHAT_LIST_WIDTH.MIN,
+  maxWindowRatio: CHAT_LIST_WIDTH.MAX_WINDOW_RATIO,
+});
+
+const chatListWidthClass = computed(() => {
+  if (props.isOnExpandedLayout) return 'basis-full';
+  return chatListWidth.value
+    ? 'w-[var(--panel-width)]'
+    : 'w-[340px] 2xl:w-[412px]';
+});
 
 const activeAssigneeTab = ref(wootConstants.ASSIGNEE_TYPE.ME);
 const activeStatus = ref(wootConstants.STATUS_TYPE.OPEN);
@@ -888,13 +920,21 @@ watch(conversationFilters, (newVal, oldVal) => {
 
 <template>
   <div
+    ref="chatListRef"
     class="flex flex-col flex-shrink-0 conversations-list-wrap bg-n-surface-1 relative"
-    :class="[
-      { hidden: !showConversationList },
-      isOnExpandedLayout ? 'basis-full' : 'w-[340px] 2xl:w-[412px]',
-    ]"
+    :class="[{ hidden: !showConversationList }, chatListWidthClass]"
+    :style="
+      chatListWidth ? { '--panel-width': `${chatListWidth}px` } : undefined
+    "
   >
     <slot />
+    <PanelResizeHandle
+      v-if="!isOnExpandedLayout"
+      edge="end"
+      :is-resizing="isChatListResizing"
+      @resize-start="onChatListResizeStart"
+      @reset="resetChatListWidth"
+    />
     <ChatListHeader
       :page-title="pageTitle"
       :has-applied-filters="hasAppliedFilters"

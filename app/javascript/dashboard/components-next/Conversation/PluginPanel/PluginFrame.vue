@@ -3,6 +3,7 @@ import { computed, onMounted, ref, useTemplateRef } from 'vue';
 import { useEventListener } from '@vueuse/core';
 import { useMapGetter, useStore } from 'dashboard/composables/store';
 import { DASHBOARD_APP_EVENTS } from 'dashboard/constants/dashboardApps';
+import { isPanelResizing } from 'dashboard/composables/usePanelResize';
 import LoadingState from 'dashboard/components/widgets/LoadingState.vue';
 
 const props = defineProps({
@@ -87,6 +88,7 @@ onMounted(async () => {
       :src="frameUrl.href"
       :title="title"
       class="relative size-full border-0"
+      :class="{ 'pointer-events-none': isPanelResizing }"
       @load="onFrameLoad"
     />
   </div>
