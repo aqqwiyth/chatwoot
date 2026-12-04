@@ -3,11 +3,13 @@ import Button from 'dashboard/components-next/button/Button.vue';
 import ButtonGroup from 'dashboard/components-next/buttonGroup/ButtonGroup.vue';
 import { useUISettings } from 'dashboard/composables/useUISettings';
 import { computed } from 'vue';
+import { useI18n } from 'vue-i18n';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
 import { SIDEPANELS } from 'dashboard/constants/sidepanels';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useKeyboardEvents } from 'dashboard/composables/useKeyboardEvents';
 
+const { t } = useI18n();
 const { uiSettings, setActiveSidepanel } = useUISettings();
 
 const currentAccountId = useMapGetter('getCurrentAccountId');
@@ -20,6 +22,12 @@ const showCopilotTab = computed(() =>
 );
 
 const sidebarApps = useMapGetter('dashboardApps/getSidebarApps');
+
+const pluginButtonTooltip = computed(() =>
+  sidebarApps.value.length === 1
+    ? sidebarApps.value[0].title
+    : t('CONVERSATION.SIDEBAR.PLUGINS')
+);
 
 const isContactSidebarOpen = computed(
   () => uiSettings.value[SIDEPANELS.CONTACT]
@@ -71,7 +79,7 @@ useKeyboardEvents(keyboardEvents);
     />
     <Button
       v-if="sidebarApps.length"
-      v-tooltip.bottom="$t('CONVERSATION.SIDEBAR.PLUGINS')"
+      v-tooltip.bottom="pluginButtonTooltip"
       ghost
       slate
       sm

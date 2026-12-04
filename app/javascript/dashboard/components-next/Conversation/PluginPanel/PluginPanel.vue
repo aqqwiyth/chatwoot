@@ -44,7 +44,7 @@ const selectPlugin = index => {
 <template>
   <div class="flex flex-col size-full min-h-0">
     <SidebarActionsHeader
-      :title="$t('CONVERSATION.SIDEBAR.PLUGINS')"
+      :title="activePlugin.title"
       :buttons="headerButtons"
       @click="refresh"
       @close="setActiveSidepanel()"
