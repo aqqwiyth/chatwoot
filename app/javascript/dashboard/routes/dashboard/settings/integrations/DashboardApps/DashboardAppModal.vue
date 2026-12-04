@@ -3,11 +3,14 @@ import { useVuelidate } from '@vuelidate/core';
 import { required, url } from '@vuelidate/validators';
 import { useAlert } from 'dashboard/composables';
 
+import { DASHBOARD_APP_PLACEMENTS } from 'dashboard/constants/dashboardApps';
 import NextButton from 'dashboard/components-next/button/Button.vue';
+import NextSelect from 'dashboard/components-next/select/Select.vue';
 
 export default {
   components: {
     NextButton,
+    NextSelect,
   },
   props: {
     show: {
@@ -41,6 +44,7 @@ export default {
       isLoading: false,
       app: {
         title: '',
+        placement: DASHBOARD_APP_PLACEMENTS.CONVERSATION_TAB,
         content: {
           type: 'frame',
           url: '',
@@ -49,6 +53,14 @@ export default {
     };
   },
   computed: {
+    placementOptions() {
+      return Object.values(DASHBOARD_APP_PLACEMENTS).map(value => ({
+        value,
+        label: this.$t(
+          `INTEGRATION_SETTINGS.DASHBOARD_APPS.FORM.PLACEMENT_OPTIONS.${value.toUpperCase()}`
+        ),
+      }));
+    },
     header() {
       return this.$t(`INTEGRATION_SETTINGS.DASHBOARD_APPS.${this.mode}.HEADER`);
     },
@@ -61,6 +73,7 @@ export default {
   mounted() {
     if (this.mode === 'UPDATE' && this.selectedAppData) {
       this.app.title = this.selectedAppData.title;
+      this.app.placement = this.selectedAppData.placement;
       this.app.content = this.selectedAppData.content[0];
     }
   },
@@ -69,6 +82,7 @@ export default {
       // Reset the data once closed
       this.app = {
         title: '',
+        placement: DASHBOARD_APP_PLACEMENTS.CONVERSATION_TAB,
         content: { type: 'frame', url: '' },
       };
       this.$emit('close');
@@ -83,6 +97,7 @@ export default {
         const action = this.mode.toLowerCase();
         const payload = {
           title: this.app.title,
+          placement: this.app.placement,
           content: [this.app.content],
         };
 
@@ -149,6 +164,10 @@ export default {
           @input="v$.app.content.url.$touch"
           @blur="v$.app.content.url.$touch"
         />
+        <label class="flex flex-col gap-1 mb-4">
+          {{ $t('INTEGRATION_SETTINGS.DASHBOARD_APPS.FORM.PLACEMENT_LABEL') }}
+          <NextSelect v-model="app.placement" :options="placementOptions" />
+        </label>
         <div class="flex flex-row justify-end w-full gap-2 px-0 py-2">
           <NextButton
             faded

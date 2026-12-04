@@ -6,9 +6,10 @@ import ButtonGroup from 'dashboard/components-next/buttonGroup/ButtonGroup.vue';
 import { useUISettings } from 'dashboard/composables/useUISettings';
 import { useMapGetter } from 'dashboard/composables/store';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
+import { SIDEPANELS } from 'dashboard/constants/sidepanels';
 const route = useRoute();
 
-const { uiSettings, updateUISettings } = useUISettings();
+const { uiSettings, setActiveSidepanel } = useUISettings();
 
 const isConversationRoute = computed(() => {
   const CONVERSATION_ROUTES = [
@@ -41,12 +42,8 @@ const showCopilotLauncher = computed(() => {
     !isConversationRoute.value
   );
 });
-const toggleSidebar = () => {
-  updateUISettings({
-    is_copilot_panel_open: !uiSettings.value.is_copilot_panel_open,
-    is_contact_sidebar_open: false,
-  });
-};
+// The launcher is only visible while the copilot panel is closed
+const openCopilot = () => setActiveSidepanel(SIDEPANELS.COPILOT);
 </script>
 
 <template>
@@ -62,7 +59,7 @@ const toggleSidebar = () => {
         no-animation
         class="!rounded-full !bg-n-solid-3 dark:!bg-n-alpha-2 !text-n-slate-12 text-xl transition-all duration-200 ease-out hover:brightness-110"
         lg
-        @click="toggleSidebar"
+        @click="openCopilot"
       />
     </ButtonGroup>
   </div>

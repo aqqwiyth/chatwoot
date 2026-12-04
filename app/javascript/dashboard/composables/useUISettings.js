@@ -1,5 +1,6 @@
 import { computed } from 'vue';
 import { useStore, useStoreGetters } from 'dashboard/composables/store';
+import { SIDEPANELS } from 'dashboard/constants/sidepanels';
 
 export const DEFAULT_CONVERSATION_SIDEBAR_ITEMS_ORDER = Object.freeze([
   { name: 'conversation_actions' },
@@ -150,9 +151,18 @@ export function useUISettings() {
     });
   };
 
+  const setActiveSidepanel = (activePanel = null) => {
+    updateUISettings(
+      Object.fromEntries(
+        Object.values(SIDEPANELS).map(panel => [panel, panel === activePanel])
+      )
+    );
+  };
+
   return {
     uiSettings,
     updateUISettings,
+    setActiveSidepanel,
     conversationSidebarItemsOrder: useConversationSidebarItemsOrder(uiSettings),
     contactSidebarItemsOrder: useContactSidebarItemsOrder(uiSettings),
     isContactSidebarItemOpen: key => !!uiSettings.value[key],

@@ -20,7 +20,7 @@ defineProps({
 });
 
 const store = useStore();
-const { uiSettings, updateUISettings } = useUISettings();
+const { uiSettings, updateUISettings, setActiveSidepanel } = useUISettings();
 const { isEnterprise } = useConfig();
 const { width: windowWidth } = useWindowSize();
 
@@ -76,10 +76,7 @@ const activeAssistant = computed(() => {
 
 const closeCopilotPanel = () => {
   if (isSmallScreen.value && uiSettings.value?.is_copilot_panel_open) {
-    updateUISettings({
-      is_contact_sidebar_open: false,
-      is_copilot_panel_open: false,
-    });
+    setActiveSidepanel();
   }
 };
 

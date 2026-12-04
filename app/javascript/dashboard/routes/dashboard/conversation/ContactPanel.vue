@@ -38,6 +38,7 @@ const props = defineProps({
 
 const {
   updateUISettings,
+  setActiveSidepanel,
   isContactSidebarItemOpen,
   conversationSidebarItemsOrder,
   toggleSidebarUIState,
@@ -116,10 +117,7 @@ const onDragEnd = () => {
 };
 
 const closeContactPanel = () => {
-  updateUISettings({
-    is_contact_sidebar_open: false,
-    is_copilot_panel_open: false,
-  });
+  setActiveSidepanel();
 };
 
 onMounted(() => {

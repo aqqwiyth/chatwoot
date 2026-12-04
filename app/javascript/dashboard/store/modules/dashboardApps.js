@@ -1,6 +1,7 @@
 import * as MutationHelpers from 'shared/helpers/vuex/mutationHelpers';
 import types from '../mutation-types';
 import DashboardAppsAPI from '../../api/dashboardApps';
+import { DASHBOARD_APP_PLACEMENTS } from 'dashboard/constants/dashboardApps';
 
 export const state = {
   records: [],
@@ -17,6 +18,16 @@ export const getters = {
   },
   getRecords(_state) {
     return _state.records;
+  },
+  getConversationTabApps(_state) {
+    return _state.records.filter(
+      ({ placement }) => placement === DASHBOARD_APP_PLACEMENTS.CONVERSATION_TAB
+    );
+  },
+  getSidebarApps(_state) {
+    return _state.records.filter(
+      ({ placement }) => placement === DASHBOARD_APP_PLACEMENTS.SIDEBAR
+    );
   },
 };
 

@@ -385,7 +385,12 @@
     },
     "SIDEBAR": {
       "CONTACT": "Contact",
-      "COPILOT": "Copilot"
+      "COPILOT": "Copilot",
+      "PLUGINS": "Plugins"
+    },
+    "PLUGIN_PANEL": {
+      "LOADING": "Loading plugin...",
+      "REFRESH": "Refresh plugin"
     },
     "VOICE_WIDGET": {
       "INCOMING_CALL": "Incoming call",

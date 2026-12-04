@@ -66,14 +66,6 @@ const activeNotificationIndex = computed(() => {
   );
 });
 
-const isContactPanelOpen = computed(() => {
-  if (currentChat.value.id) {
-    const { is_contact_sidebar_open: isContactSidebarOpen } = uiSettings.value;
-    return isContactSidebarOpen;
-  }
-  return false;
-});
-
 const findConversation = () => {
   return conversationById.value(conversationId.value);
 };
@@ -215,7 +207,7 @@ onMounted(async () => {
           <SidepanelSwitch v-if="currentChat.id" />
         </ConversationBox>
         <ConversationSidebar
-          v-if="isContactPanelOpen"
+          v-if="currentChat.id"
           :current-chat="currentChat"
         />
       </div>

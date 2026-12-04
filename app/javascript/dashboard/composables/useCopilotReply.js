@@ -1,6 +1,7 @@
 import { ref, computed } from 'vue';
 import { useCaptain } from 'dashboard/composables/useCaptain';
 import { useUISettings } from 'dashboard/composables/useUISettings';
+import { SIDEPANELS } from 'dashboard/constants/sidepanels';
 import { useTrack } from 'dashboard/composables';
 import { CAPTAIN_EVENTS } from 'dashboard/helper/AnalyticsHelper/events';
 import {
@@ -78,7 +79,7 @@ function trackGenerationFailure({
  */
 export function useCopilotReply() {
   const { processEvent, followUp, currentChat } = useCaptain();
-  const { updateUISettings } = useUISettings();
+  const { setActiveSidepanel } = useUISettings();
 
   const showEditor = ref(false);
   const isGenerating = ref(false);
@@ -155,10 +156,7 @@ export function useCopilotReply() {
    */
   async function execute(action, data) {
     if (action === 'ask_copilot') {
-      updateUISettings({
-        is_contact_sidebar_open: false,
-        is_copilot_panel_open: true,
-      });
+      setActiveSidepanel(SIDEPANELS.COPILOT);
       return;
     }
 

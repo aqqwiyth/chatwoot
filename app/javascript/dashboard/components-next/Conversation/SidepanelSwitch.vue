@@ -4,10 +4,11 @@ import ButtonGroup from 'dashboard/components-next/buttonGroup/ButtonGroup.vue';
 import { useUISettings } from 'dashboard/composables/useUISettings';
 import { computed } from 'vue';
 import { FEATURE_FLAGS } from 'dashboard/featureFlags';
+import { SIDEPANELS } from 'dashboard/constants/sidepanels';
 import { useMapGetter } from 'dashboard/composables/store';
 import { useKeyboardEvents } from 'dashboard/composables/useKeyboardEvents';
 
-const { updateUISettings } = useUISettings();
+const { uiSettings, setActiveSidepanel } = useUISettings();
 
 const currentAccountId = useMapGetter('getCurrentAccountId');
 const isFeatureEnabledonAccount = useMapGetter(
@@ -18,33 +19,16 @@ const showCopilotTab = computed(() =>
   isFeatureEnabledonAccount.value(currentAccountId.value, FEATURE_FLAGS.CAPTAIN)
 );
 
-const { uiSettings } = useUISettings();
+const sidebarApps = useMapGetter('dashboardApps/getSidebarApps');
+
 const isContactSidebarOpen = computed(
-  () => uiSettings.value.is_contact_sidebar_open
+  () => uiSettings.value[SIDEPANELS.CONTACT]
 );
-const isCopilotPanelOpen = computed(
-  () => uiSettings.value.is_copilot_panel_open
-);
+const isCopilotPanelOpen = computed(() => uiSettings.value[SIDEPANELS.COPILOT]);
+const isPluginPanelOpen = computed(() => uiSettings.value[SIDEPANELS.PLUGIN]);
 
 const toggleConversationSidebarToggle = () => {
-  updateUISettings({
-    is_contact_sidebar_open: !isContactSidebarOpen.value,
-    is_copilot_panel_open: false,
-  });
-};
-
-const handleConversationSidebarToggle = () => {
-  updateUISettings({
-    is_contact_sidebar_open: true,
-    is_copilot_panel_open: false,
-  });
-};
-
-const handleCopilotSidebarToggle = () => {
-  updateUISettings({
-    is_contact_sidebar_open: false,
-    is_copilot_panel_open: true,
-  });
+  setActiveSidepanel(isContactSidebarOpen.value ? null : SIDEPANELS.CONTACT);
 };
 
 const keyboardEvents = {
@@ -69,7 +53,7 @@ useKeyboardEvents(keyboardEvents);
         'bg-n-alpha-2 active:shadow-sm': isContactSidebarOpen,
       }"
       icon="i-ph-user-bold"
-      @click="handleConversationSidebarToggle"
+      @click="setActiveSidepanel(SIDEPANELS.CONTACT)"
     />
     <Button
       v-if="showCopilotTab"
@@ -83,7 +67,20 @@ useKeyboardEvents(keyboardEvents);
           isCopilotPanelOpen,
       }"
       icon="i-woot-captain"
-      @click="handleCopilotSidebarToggle"
+      @click="setActiveSidepanel(SIDEPANELS.COPILOT)"
+    />
+    <Button
+      v-if="sidebarApps.length"
+      v-tooltip.bottom="$t('CONVERSATION.SIDEBAR.PLUGINS')"
+      ghost
+      slate
+      sm
+      class="!rounded-full transition-all duration-[250ms] ease-out active:!scale-95 active:!brightness-105 active:duration-75"
+      :class="{
+        'bg-n-alpha-2 active:shadow-sm': isPluginPanelOpen,
+      }"
+      icon="i-lucide-blocks"
+      @click="setActiveSidepanel(SIDEPANELS.PLUGIN)"
     />
   </ButtonGroup>
 </template>

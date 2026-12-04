@@ -266,7 +266,12 @@
         "TITLE_ERROR": "A name for the dashboard app is required",
         "URL_LABEL": "Endpoint",
         "URL_PLACEHOLDER": "Enter the endpoint URL where your app is hosted",
-        "URL_ERROR": "A valid URL is required"
+        "URL_ERROR": "A valid URL is required",
+        "PLACEMENT_LABEL": "Show in",
+        "PLACEMENT_OPTIONS": {
+          "CONVERSATION_TAB": "Conversation tab",
+          "SIDEBAR": "Right plugin panel"
+        }
       },
       "CREATE": {
         "HEADER": "Add a new dashboard app",

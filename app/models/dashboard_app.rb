@@ -4,6 +4,7 @@
 #
 #  id         :bigint           not null, primary key
 #  content    :jsonb
+#  placement  :integer          default("conversation_tab"), not null
 #  title      :string           not null
 #  created_at :datetime         not null
 #  updated_at :datetime         not null
@@ -19,6 +20,8 @@ class DashboardApp < ApplicationRecord
   belongs_to :user
   belongs_to :account
   validate :validate_content
+
+  enum :placement, { conversation_tab: 0, sidebar: 1 }, validate: true
 
   private
 

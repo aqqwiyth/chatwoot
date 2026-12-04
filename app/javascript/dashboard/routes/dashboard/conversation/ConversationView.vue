@@ -87,15 +87,6 @@ export default {
         this.uiSettings;
       return conversationDisplayType !== CONDENSED;
     },
-
-    shouldShowSidebar() {
-      if (!this.currentChat.id) {
-        return false;
-      }
-
-      const { is_contact_sidebar_open: isContactSidebarOpen } = this.uiSettings;
-      return isContactSidebarOpen;
-    },
   },
   watch: {
     conversationId() {
@@ -213,7 +204,7 @@ export default {
     >
       <SidepanelSwitch v-if="currentChat.id" />
     </ConversationBox>
-    <ConversationSidebar v-if="shouldShowSidebar" :current-chat="currentChat" />
+    <ConversationSidebar v-if="currentChat.id" :current-chat="currentChat" />
     <CmdBarConversationSnooze />
   </section>
 </template>

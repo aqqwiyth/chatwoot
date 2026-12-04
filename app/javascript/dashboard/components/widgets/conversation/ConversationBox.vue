@@ -37,7 +37,7 @@ export default {
   computed: {
     ...mapGetters({
       currentChat: 'getSelectedChat',
-      dashboardApps: 'dashboardApps/getRecords',
+      dashboardApps: 'dashboardApps/getConversationTabApps',
     }),
     dashboardAppTabs() {
       return [
