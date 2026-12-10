@@ -10,6 +10,23 @@ class WecomCustomerService::ApiClient
     @channel = channel
   end
 
+  def contact_link(scene:, scene_param:)
+    response = HTTParty.post(
+      "#{API_BASE_URL}/kf/add_contact_way",
+      query: { access_token: access_token },
+      headers: { 'Content-Type' => 'application/json' },
+      body: { open_kfid: @channel.open_kfid, scene: scene.presence }.compact.to_json,
+      timeout: 10
+    )
+    url = api_payload(response, 'kf/add_contact_way').fetch('url')
+    return url if scene_param.empty?
+
+    uri = URI.parse(url)
+    parameter = "scene_param=#{URI.encode_uri_component(scene_param)}"
+    uri.query = [uri.query.presence, parameter].compact.join('&')
+    uri.to_s
+  end
+
   def sync_messages(cursor:, callback_token:)
     response = HTTParty.post(
       "#{API_BASE_URL}/kf/sync_msg",

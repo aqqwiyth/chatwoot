@@ -87,8 +87,10 @@ class WecomCustomerService::AutoCloseService
     if [1, 3].include?(service_state)
       session.update!(auto_close_attempted_at: Time.current)
       response = client.transfer_service_state(external_userid: conversation.contact_inbox.source_id, service_state: 4)
-      send_ending(channel, conversation, response['msg_code'], entry_scope: entry_scope, servicer_userid: state['servicer_userid'])
     end
+    ended_at = Time.zone.at(session.auto_close_attempted_at.to_i)
+    session.with_lock { WecomCustomerService::EntryWindow.new(session).close(ended_at) }
+    send_ending(channel, conversation, response['msg_code'], entry_scope: entry_scope, servicer_userid: state['servicer_userid']) if response
     session_service.write(service_state: 4, source: 'auto_close')
     conversation.update!(extensions: conversation.extensions.to_h.merge('wecom_session_ended' => true, 'wecom_auto_close' => {
                            'reason' => 'customer_inactivity', 'timeout_minutes' => timeout,

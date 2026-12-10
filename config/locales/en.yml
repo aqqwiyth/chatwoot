@@ -85,6 +85,10 @@ en:
       presence: must not be blank
     webhook:
       invalid: Invalid events
+    wecom_contact_link:
+      scene: 'Scene must contain at most 32 characters using letters, numbers, underscores, or hyphens.'
+      scene_param: 'The scene parameter must be text and at most 128 bytes.'
+      scene_required: 'Enter a scene to include a scene parameter in the link.'
     signup:
       disposable_email: We do not allow disposable emails
       blocked_domain: This domain is not allowed. If you believe this is a mistake, please contact support.

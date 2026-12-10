@@ -17,6 +17,7 @@ import TextArea from 'next/textarea/TextArea.vue';
 import { sanitizeAllowedDomains } from 'dashboard/helper/URLHelper';
 import WhatsappBusinessManagementToken from './WhatsappBusinessManagementToken.vue';
 import WecomBotFallbackSettings from './WecomBotFallbackSettings.vue';
+import WecomContactLinkSettings from './WecomContactLinkSettings.vue';
 import WecomReceptionSettings from './WecomReceptionSettings.vue';
 import WecomAutoCloseSettings from './WecomAutoCloseSettings.vue';
 import WecomWelcomeSettings from './WecomWelcomeSettings.vue';
@@ -32,6 +33,7 @@ export default {
     TextArea,
     WhatsappBusinessManagementToken,
     WecomBotFallbackSettings,
+    WecomContactLinkSettings,
     WecomReceptionSettings,
     WecomAutoCloseSettings,
     WecomWelcomeSettings,
@@ -633,6 +635,7 @@ export default {
     </template>
     <WecomAutoCloseSettings v-if="wecomTab === 'end'" :inbox="inbox" />
     <template v-if="wecomTab === 'system'">
+      <WecomContactLinkSettings :key="inbox.id" :inbox-id="inbox.id" />
       <SettingsFieldSection
         :label="
           $t('INBOX_MGMT.SETTINGS_POPUP.WECOM_CUSTOMER_SERVICE.CALLBACK_URL')

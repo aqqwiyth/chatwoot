@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_11_25_091000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_10_090000) do
   # These extensions should be enabled to support this database
   enable_extension "pg_stat_statements"
   enable_extension "pg_trgm"
@@ -1647,6 +1647,8 @@ ActiveRecord::Schema[7.2].define(version: 2026_11_25_091000) do
     t.datetime "auto_close_attempted_at"
     t.datetime "auto_close_reply_at"
     t.bigint "auto_close_reply_id"
+    t.datetime "entry_started_at"
+    t.datetime "entry_ended_at"
     t.index ["channel_id", "external_userid"], name: "index_wecom_platform_sessions_on_channel_and_user", unique: true
     t.index ["channel_id"], name: "index_wecom_customer_service_platform_sessions_on_channel_id"
     t.index ["next_refresh_at"], name: "index_wecom_platform_sessions_on_next_refresh"

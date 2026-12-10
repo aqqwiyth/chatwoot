@@ -19,6 +19,13 @@ class Inboxes extends CacheEnabledApiClient {
     return axios.get(`${this.url}/${inboxId}/wecom_reception`);
   }
 
+  createWecomContactLink(inboxId, scene, sceneParam) {
+    return axios.post(`${this.url}/${inboxId}/wecom_contact_link`, {
+      scene,
+      scene_param: sceneParam,
+    });
+  }
+
   getWecomJsSignature(inboxId, url) {
     return axios.post(`${this.url}/${inboxId}/wecom_js_signature`, { url });
   }

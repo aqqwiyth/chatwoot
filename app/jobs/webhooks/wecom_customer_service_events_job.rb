@@ -59,7 +59,7 @@ class Webhooks::WecomCustomerServiceEventsJob < MutexApplicationJob
       return
     end
 
-    content = message_content(channel, message)
+    content = message_content(channel, WecomCustomerService::InboundMessageService.without_scene(message))
     media_file = download_media(channel, message)
     stored_message = WecomCustomerService::InboundMessageService.new(
       channel: channel,
@@ -178,7 +178,7 @@ class Webhooks::WecomCustomerServiceEventsJob < MutexApplicationJob
         source: 'wecom_customer_service',
         origin: message['origin'].to_i,
         content: content,
-        raw_message: message,
+        raw_message: WecomCustomerService::InboundMessageService.without_scene(message),
         platform_session: platform_session_payload(channel, message),
         inbox: inbox.webhook_data,
         account: inbox.account.webhook_data

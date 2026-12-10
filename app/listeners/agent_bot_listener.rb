@@ -143,7 +143,9 @@ class AgentBotListener < BaseListener
     raw_message = payload[:raw_message]
     return SecureRandom.uuid if raw_message.blank?
 
-    message_id = raw_message['msgid'] || raw_message[:msgid] || raw_message.to_json
+    message_id = raw_message['msgid'] || raw_message[:msgid]
+    message_id = message_id.presence || payload[:source_id] if WecomCustomerService::InboundMessageService.enter_session?(raw_message)
+    message_id ||= raw_message.to_json
     Digest::SHA256.hexdigest("wecom:#{message_id}")
   end
 

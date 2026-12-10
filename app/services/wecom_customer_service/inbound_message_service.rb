@@ -1,4 +1,16 @@
 class WecomCustomerService::InboundMessageService
+  SCENE_FIELDS = %w[scene scene_param].freeze
+
+  def self.enter_session?(message)
+    message['msgtype'] == 'event' && message.dig('event', 'event_type') == 'enter_session'
+  end
+
+  def self.without_scene(message)
+    return message unless enter_session?(message)
+
+    message.merge('event' => message.fetch('event').except(*SCENE_FIELDS))
+  end
+
   def initialize(channel:, message:, content:, media_file: nil)
     @channel = channel
     @message = message.deep_stringify_keys
@@ -7,9 +19,8 @@ class WecomCustomerService::InboundMessageService
   end
 
   def perform
-    if external_userid.present? && satisfaction_callback.blank?
-      WecomCustomerService::PlatformSessionService.new(channel: @channel, external_userid: external_userid).observe_message(@message)
-    end
+    return if external_userid.blank?
+
     existing_message || create_message
   end
 
@@ -24,21 +35,56 @@ class WecomCustomerService::InboundMessageService
   end
 
   def create_message
-    return if external_userid.blank?
-
+    session = observe_platform_session
     contact_inbox = find_contact_inbox
     return if contact_inbox.blank?
 
-    conversation = WecomCustomerService::ConversationResolver.new(
-      inbox: inbox, contact_inbox: contact_inbox, ended_event: ended_session_event?,
-      event_time: message_created_at, satisfaction: satisfaction_callback
-    ).perform
+    enter_session = self.class.enter_session?(@message)
+    return store_message(contact_inbox) unless enter_session || customer_message? || ended_session_event?
+
+    session.with_lock do
+      existing_message || store_window_message(session, contact_inbox, enter_session)
+    end
+  end
+
+  def observe_platform_session
+    return if satisfaction_callback.present?
+
+    WecomCustomerService::PlatformSessionService.new(channel: @channel, external_userid: external_userid).observe_message(@message)
+  end
+
+  def customer_message?
+    !event_message? && @message['origin'].to_i == 3 && satisfaction_callback.blank?
+  end
+
+  def store_window_message(session, contact_inbox, enter_session)
+    window = WecomCustomerService::EntryWindow.new(session)
+    if ended_session_event?
+      window.close(message_created_at)
+      return store_message(contact_inbox)
+    end
+
+    entry = window.open(message_created_at, contact_inbox: contact_inbox)
+    scene = @message.fetch('event').slice(*SCENE_FIELDS).compact_blank if enter_session && %i[started restarted].include?(entry)
+    store_message(contact_inbox, entry: entry, scene: scene)
+  end
+
+  def store_message(contact_inbox, entry: nil, scene: nil)
+    conversation = find_conversation(contact_inbox, entry, scene)
     return if conversation.blank?
 
     message = build_message(conversation, contact_inbox)
     attach_media(message)
     message.save!
     message
+  end
+
+  def find_conversation(contact_inbox, entry, scene)
+    return contact_inbox.conversations.find_by(id: satisfaction_callback[:conversation_id]) if satisfaction_callback.present?
+
+    WecomCustomerService::ConversationResolver.new(
+      contact_inbox: contact_inbox, ended_event: ended_session_event?, event_time: message_created_at, entry: entry, scene: scene
+    ).perform
   end
 
   def build_message(conversation, contact_inbox)
@@ -175,7 +221,7 @@ class WecomCustomerService::InboundMessageService
       'msgtype' => @message['msgtype'],
       'send_time' => @message['send_time'],
       'origin' => @message['origin'].to_i,
-      'raw_message' => @message
+      'raw_message' => self.class.without_scene(@message)
     }
   end
 

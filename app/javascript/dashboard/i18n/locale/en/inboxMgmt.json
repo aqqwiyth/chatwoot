@@ -1186,7 +1186,19 @@
         "TAB_WELCOME": "Welcome message",
         "TAB_RECEPTION": "Human reception",
         "TAB_END": "Automatic conversation closure",
-        "TAB_SYSTEM": "System settings"
+        "TAB_SYSTEM": "System settings",
+        "CONTACT_LINK": {
+          "TITLE": "Generate a customer service link",
+          "DESCRIPTION": "Leave both fields empty for a standard link. A scene is required to add a scene parameter.",
+          "SCENE": "Scene (scene)",
+          "SCENE_PARAM": "Scene parameter (scene_param)",
+          "GENERATE": "Generate link",
+          "RESULT": "Customer service link",
+          "COPY": "Copy link",
+          "COPIED": "Link copied",
+          "COPY_ERROR": "Could not copy the link",
+          "ERROR": "Could not generate a customer service link"
+        }
       }
     },
     "HELP_CENTER": {
