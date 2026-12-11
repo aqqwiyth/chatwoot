@@ -75,7 +75,7 @@ Bot 使用现有消息创建 API 回复，在 `extensions` 中传回该消息的
 
 状态数值：0 未处理、1 智能助手、2 人工排队、3 人工接待、4 已结束。首次未知为 `null`，不推断为 0；查询失败保留上次状态和观测时间，超过校准间隔时 `stale=true`。
 
-平台事件先更新状态，再向 Bot 投递；有关联会话的微信原始事件使用 `wecom_sync_message`，附带 `raw_message` 和会话信息。无客户标识的事件仍保留原始数据，`platform_session=null`。
+平台事件先更新状态，再向 Bot 投递。有关联会话的微信原始事件使用 `wecom_sync_message`，附带 `raw_message` 和会话信息。无客户标识的事件携带 `platform_session=null`。进线场景值从会话扩展读取。 [微信客服 Webhook 字段](wecom_customer_service.md#agent-bot-与会话-webhook)
 
 API 校准采用异步任务：调度器每分钟分批扫描，活跃且未结束的平台会话每 10 分钟查询一次。已结束状态或没有未结束 Chatwoot 会话时停止周期查询；新的客户消息可重新触发查询。查询失败下次在 10 分钟后尝试，已有状态不清空。较旧事件或查询开始之后已经收到更新状态时，不覆盖新状态。
 

@@ -32,7 +32,7 @@ Chatwoot 管理员回复
 | 企业 ID | 用于调用微信客服接口的 Corp ID |
 | 回调 Token | 用于校验回调签名 |
 | EncodingAESKey | 用于解密微信客服回调内容，必须是 43 位字符串 |
-| 机器人 Webhook 地址 | Chatwoot 同步客户消息后发送的下游地址 |
+| 收件箱 Agent Bot | 启用后，使用该 Bot 配置的 Webhook 地址投递客户消息和微信事件 |
 | 欢迎语 | 用户进入会话事件的固定欢迎语，可选 |
 | 接入会话话术 | 会话变更为接入客服（`change_type=1`）时的固定话术，可选 |
 | 结束会话话术 | 会话变更为结束会话（`change_type=3`）时的固定话术，可选 |
@@ -50,6 +50,24 @@ https://<chatwoot-domain>/webhooks/wecom_customer_service/<inbox-identifier>
 ```text
 https://<public-domain>/webhooks/wecom_customer_service/<inbox-identifier>
 ```
+
+## 客服链接与进线参数
+
+自研和 ISV 模式均可在 **设置 → 收件箱 → 微信客服 → 配置 → 系统** 生成并复制客服链接。
+
+- 两个输入都留空时生成普通客服链接。
+- `scene` 最多 32 字节，支持英文字母、数字、下划线和连字符。
+- `scene_param` 最多 128 字节，填写时需要同时提供 `scene`。Chatwoot 先调用 `kf/add_contact_way` 获取带 `enc_scene` 的链接，再将 URL 编码后的 `scene_param` 追加到链接上。 [企业微信客服链接文档](https://developer.work.weixin.qq.com/document/path/94665)
+
+管理员也可调用 `POST /api/v1/accounts/:account_id/inboxes/:id/wecom_contact_link`，请求体接受 `scene`、`scene_param`，响应返回 `{ "url": "…" }`。生成时使用收件箱已保存的客服账号和凭据。
+
+Chatwoot 从首次进线的 `enter_session.event` 读取 `scene` 和 `scene_param`。有值的字段存入本次会话的 `extensions.wecom_scene`，缺失或为空的字段省略。
+
+- 微信会话窗口从首次进线事件或首条客户消息的时间开始，按客服渠道和客户区分。
+- 同一窗口内再次打开客服链接时，原会话保留首次入口。如果 Chatwoot 在这期间另建会话，该会话的 `extensions` 省略 `wecom_scene`。
+- 微信明确结束会话或窗口满 48 小时后，新进线开启新会话，只记录本次事件携带的入口。仍在接待的旧 Chatwoot 会话会被标为已解决。
+
+部署此功能需执行迁移 `20261210090000`，用于记录微信会话的起止时间。
 
 ## 回调处理
 
@@ -101,12 +119,12 @@ origin = 4  系统事件，按事件是否带客户 ID 创建消息并转发
 
 1. 使用 `external_userid` 调用企业微信 `kf/customer/batchget`，从返回的 `customer_list` 获取联系人昵称和头像，然后查找或创建 Chatwoot 联系人。
 2. 为当前收件箱创建或复用 Contact Inbox。
-3. 创建一个未解决的 Conversation；如果原会话已经解决，则创建新会话。
+3. 根据微信会话窗口和收件箱的单会话设置，创建或复用 Chatwoot 会话。
 4. 客户消息创建一条 Chatwoot 入站消息；`origin=5` 的人工客服消息创建一条 Chatwoot 出站消息，并在消息扩展中保存 `servicer_userid`。
 5. 使用微信客服 `msgid` 做幂等判断，避免重复创建消息。
 6. 更新微信客服同步游标。
 
-每条同步条目都会向机器人 Webhook 增加 `origin`、`content` 和 `raw_message` 字段，同时保留原有 `msgtype=text` 和 `text.content` 格式。没有 `event.external_userid` 的事件不会创建 Chatwoot 会话，但会直接投递给收件箱 Agent Bot。
+微信客服消息投递给 Agent Bot 时附带 `origin`、`content` 和 `raw_message`。缺少客户标识的事件直接投递给已启用的收件箱 Agent Bot，省略会话信息。
 
 对于 `enter_session` 和 `session_status_change` 事件，配置的固定话术会立即通过 `kf/send_msg_on_event` 发送。Agent Bot 也可以创建私有文本命令触发同一接口：
 
@@ -162,24 +180,27 @@ wecom:<corp_id>:<external_userid>
 - 企业微信对一次会话结束只允许一条事件响应，所以「结束语 + 评价」合并在菜单引导文案里下发；同一次结束（自动结束 + 随后的 `change_type=3` 事件）只下发一次，标记写在会话扩展 `wecom_session_ending`。
 - 若所有进线类型的超时都为 0，Chatwoot 自身的自动解决规则重新对该收件箱生效。
 
-## 机器人 Webhook
+## Agent Bot 与会话 Webhook
 
-客户消息写入 Chatwoot 后，还会发送到配置的 Webhook 地址。当前发送格式保持企业微信群机器人兼容格式；这里的下游机器人属于企业微信群机器人，当前渠道本身仍然是微信客服：
+Agent Bot 从 `wecom_sync_message` 进线事件和 `message_created` 客户消息的 `conversation.extensions.wecom_scene` 读取入口信息。以下为进线事件的字段节选。
 
 ```json
 {
-  "msgtype": "text",
-  "text": {
-    "content": "[微信客服] 用户: wm_xxx | 客服账号: wk_xxx | 消息 ID: msg_xxx\n客户消息内容"
-  },
   "event": "wecom_sync_message",
-  "origin": 3,
-  "content": "客户消息内容",
-  "raw_message": { "msgid": "msg_xxx", "msgtype": "text" }
+  "conversation": {
+    "extensions": {
+      "wecom_scene": {
+        "scene": "link",
+        "scene_param": "%E5%B0%8F%E7%A8%8B%E5%BA%8F"
+      }
+    }
+  }
 }
 ```
 
-下游 Agent 可以根据消息正文中的用户 ID、客服账号 ID 和消息 ID 做自动化处理。Webhook 请求失败时，任务会失败并重试；消息已写入 Chatwoot，但只有在 Webhook 成功后才会标记为已转发。
+2026 年 12 月 11 日，ISV 线上验证确认进线事件和首条客户消息均带上了上述参数。Chatwoot 透传企微返回的原值，示例中的 `scene_param` 经 URL 解码为「小程序」。
+
+会话状态事件（如 `conversation_status_changed`）从顶层 `extensions.wecom_scene` 读取。主动转人工、自动兜底和排队接入沿用原会话，已订阅相应事件的账户 Webhook 可读取同一组值。会话详情 API 也返回该字段。进线事件的 `raw_message.event` 省略 `scene` 和 `scene_param`，会话扩展是这两个值的读取入口。
 
 ## Agent Bot 转人工
 
@@ -208,7 +229,7 @@ Chatwoot 异步读取该命令，使用微信客服凭证获取接待人员，�
 
 `[WecomCustomerService::HandoffService] Servicer selection` 日志记录本次选择结果、客服接待状态、当前接待数、接待上限和本次已失败的客服 ID，便于排查分配不均或无人可接待的原因。
 
-微信客服同步的事件会以 Chatwoot activity 消息展示，使用系统或坐席身份，并保留完整事件字段，便于查看实际状态、坐席 ID 和事件码。
+微信客服同步的事件会以 Chatwoot activity 消息展示，使用系统或坐席身份，并保留状态、坐席 ID 和事件码等字段。进线场景值在会话扩展中查看。
 
 ## Chatwoot 管理员回复
 
@@ -287,12 +308,10 @@ docker-compose -p chatwoot-preview \
 
 ### Webhook 收不到消息
 
-检查：
-
+- 确认收件箱已绑定并启用 Agent Bot，且配置了 Webhook 地址。
 - Sidekiq 是否能访问机器人 Webhook 域名。
 - Webhook 是否返回 HTTP 2xx。
-- 下游是否按当前的 `msgtype=text` 格式接收请求。
-- Sidekiq 日志中是否出现 `robot webhook returned HTTP` 错误。
+- 查看 Sidekiq 的 `AgentBots::WebhookJob` 投递和失败日志。
 
 ### 旧消息没有出现在 Chatwoot
 
@@ -300,7 +319,7 @@ docker-compose -p chatwoot-preview \
 
 ## ISV 授权模式
 
-部署本分支并执行数据库迁移后，在微信客服收件箱选择 **Third-party authorization (ISV)**。填写授权企业 CorpID、OpenKfId、第三方应用的回调 Token、EncodingAESKey 和机器人 Webhook。ISV 模式不需要填写企业自建应用 Secret；原有 `direct` 模式继续使用 CorpID 和 Secret。
+部署本分支并执行数据库迁移后，在微信客服收件箱选择 **Third-party authorization (ISV)**。填写授权企业 CorpID、OpenKfId、第三方应用的回调 Token 和 EncodingAESKey。需要向机器人投递时，给收件箱绑定已配置 Webhook 的 Agent Bot。自研模式（`direct`）继续使用 CorpID 和 Secret。
 
 在 Rails 和 Sidekiq 两个进程环境中设置：
 
